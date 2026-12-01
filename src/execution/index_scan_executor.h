@@ -14,10 +14,18 @@ namespace db
     class IndexScanExecutor : public Executor
     {
     public:
+        // Equality lookup: return all tuples whose indexed key equals key.
         IndexScanExecutor(
             TableHeap &table_heap,
             const BPlusTree &index,
             int key);
+
+        // Range lookup: return all tuples whose indexed keys are in [lower_bound, upper_bound].
+        IndexScanExecutor(
+            TableHeap &table_heap,
+            const BPlusTree &index,
+            int lower_bound,
+            int upper_bound);
 
         void init() override;
 
@@ -26,7 +34,8 @@ namespace db
     private:
         TableHeap &table_heap_;
         const BPlusTree &index_;
-        int key_;
+        int lower_bound_;
+        int upper_bound_;
 
         std::vector<RID> rids_;
         std::size_t next_rid_index_ = 0;
