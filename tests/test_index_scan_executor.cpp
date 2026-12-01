@@ -152,3 +152,76 @@ TEST_F(IndexScanExecutorTest, InitResetsExecutor)
     ASSERT_TRUE(executor.next(result, rid));
     EXPECT_EQ(result.get_value(schema, 0).as_int(), 42);
 }
+
+TEST_F(IndexScanExecutorTest, RangeScanReturnsMatchingTuplesInKeyOrder)
+{
+    for (int key = 0; key < 20; ++key)
+    {
+        insert_user(key, key * 10);
+    }
+
+    IndexScanExecutor executor(table, index, 5, 12);
+    executor.init();
+
+    Tuple result;
+    RID rid;
+
+    for (int key = 5; key <= 12; ++key)
+    {
+        ASSERT_TRUE(executor.next(result, rid));
+        EXPECT_EQ(result.get_value(schema, 0).as_int(), key);
+        EXPECT_EQ(result.get_value(schema, 1).as_int(), key * 10);
+    }
+
+    EXPECT_FALSE(executor.next(result, rid));
+}
+
+TEST_F(IndexScanExecutorTest, RangeScanIncludesAllTuplesForDuplicateKeys)
+{
+    insert_user(7, 25);
+
+    Tuple duplicate(
+        {Value::Integer(7),
+         Value::Integer(30)},
+        schema);
+    RID duplicate_rid = table.insert_tuple(duplicate);
+    EXPECT_FALSE(index.insert(7, duplicate_rid));
+
+    insert_user(8, 35);
+
+    IndexScanExecutor executor(table, index, 7, 8);
+    executor.init();
+
+    Tuple result;
+    RID rid;
+
+    ASSERT_TRUE(executor.next(result, rid));
+    EXPECT_EQ(result.get_value(schema, 0).as_int(), 7);
+    EXPECT_EQ(result.get_value(schema, 1).as_int(), 25);
+
+    ASSERT_TRUE(executor.next(result, rid));
+    EXPECT_EQ(result.get_value(schema, 0).as_int(), 7);
+    EXPECT_EQ(result.get_value(schema, 1).as_int(), 30);
+
+    ASSERT_TRUE(executor.next(result, rid));
+    EXPECT_EQ(result.get_value(schema, 0).as_int(), 8);
+
+    EXPECT_FALSE(executor.next(result, rid));
+}
+
+TEST_F(IndexScanExecutorTest, RangeScanReturnsNoTuplesForEmptyOrInvalidRange)
+{
+    insert_user(5, 25);
+    insert_user(10, 30);
+
+    IndexScanExecutor no_match(table, index, 6, 9);
+    no_match.init();
+
+    Tuple result;
+    RID rid;
+    EXPECT_FALSE(no_match.next(result, rid));
+
+    IndexScanExecutor invalid_range(table, index, 10, 5);
+    invalid_range.init();
+    EXPECT_FALSE(invalid_range.next(result, rid));
+}
