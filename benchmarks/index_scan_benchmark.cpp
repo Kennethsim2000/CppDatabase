@@ -5,6 +5,7 @@
 #include <iostream>
 #include <numeric>
 #include <string>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -40,7 +41,7 @@ namespace
     };
 
     template <typename ExecutorFactory>
-    TimedResult run_scan(ExecutorFactory make_executor)
+    TimedResult run_scan(ExecutorFactory make_executor, const Schema &schema)
     {
         auto executor = make_executor();
         Tuple tuple;
@@ -54,8 +55,7 @@ namespace
         {
             ++result.rows;
             result.checksum += static_cast<std::uint64_t>(
-                tuple.get_value(Schema({Column("id", TypeId::INTEGER),
-                                        Column("payload", TypeId::INTEGER)}), 0).as_int());
+                tuple.get_value(schema, 0).as_int());
         }
 
         const auto end = std::chrono::steady_clock::now();
@@ -72,11 +72,11 @@ namespace
     }
 
     template <typename ExecutorFactory>
-    double benchmark(ExecutorFactory make_executor, const ScanResult &expected)
+    double benchmark(ExecutorFactory make_executor, const Schema &schema, const ScanResult &expected)
     {
         for (int i = 0; i < kWarmupRuns; ++i)
         {
-            const TimedResult warmup = run_scan(make_executor);
+            const TimedResult warmup = run_scan(make_executor, schema);
             if (warmup.result.rows != expected.rows ||
                 warmup.result.checksum != expected.checksum)
             {
@@ -157,7 +157,7 @@ int main()
 
         const double sequential_us = benchmark(
             [&]() { return SeqScanExecutor(table, schema, predicate); },
-            expected);
+            schema, expected);
 
         const double index_us = benchmark(
             [&]() { return IndexScanExecutor(table, index, lower_bound, upper_bound); },
