@@ -89,7 +89,7 @@ namespace
 
         for (int i = 0; i < kMeasuredRuns; ++i)
         {
-            const TimedResult measured = run_scan(make_executor);
+            const TimedResult measured = run_scan(make_executor, schema);
             if (measured.result.rows != expected.rows ||
                 measured.result.checksum != expected.checksum)
             {
@@ -161,7 +161,7 @@ int main()
 
         const double index_us = benchmark(
             [&]() { return IndexScanExecutor(table, index, lower_bound, upper_bound); },
-            expected);
+            schema, expected);
 
         const double speedup = sequential_us / index_us;
 
