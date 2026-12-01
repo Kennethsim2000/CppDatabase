@@ -1,5 +1,7 @@
 #include "execution/index_scan_executor.h"
 
+#include <utility>
+
 namespace db
 {
 
@@ -7,16 +9,35 @@ namespace db
         TableHeap &table_heap,
         const BPlusTree &index,
         int key)
+        : IndexScanExecutor(table_heap, index, key, key)
+    {
+    }
+
+    IndexScanExecutor::IndexScanExecutor(
+        TableHeap &table_heap,
+        const BPlusTree &index,
+        int lower_bound,
+        int upper_bound)
         : table_heap_(table_heap),
           index_(index),
-          key_(key)
+          lower_bound_(lower_bound),
+          upper_bound_(upper_bound)
     {
     }
 
     void IndexScanExecutor::init()
     {
         rids_.clear();
-        index_.search_all(key_, rids_);
+
+        std::vector<std::pair<int, RID>> entries;
+        index_.search_range(lower_bound_, upper_bound_, entries);
+
+        rids_.reserve(entries.size());
+        for (const auto &entry : entries)
+        {
+            rids_.push_back(entry.second);
+        }
+
         next_rid_index_ = 0;
     }
 
