@@ -3,8 +3,6 @@
 #include <cstdio>
 #include <cstdint>
 #include <iostream>
-#include <numeric>
-#include <string>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -14,6 +12,7 @@
 #include "disk_manager.h"
 #include "execution/index_scan_executor.h"
 #include "execution/seq_scan_executor.h"
+#include "index/b_plus_tree.h"
 #include "predicate.h"
 #include "schema.h"
 #include "table_heap.h"
