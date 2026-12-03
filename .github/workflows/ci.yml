@@ -55,7 +55,7 @@ jobs:
               for (i = 1; i <= 5; i++) {
                 gsub(/^[[:space:]]+|[[:space:]]+$/, "", $i)
               }
-              printf "| %s | %s | %s | %s |\\n", $1, $3, $4, $5
+              printf "| %s | %s | %s | %s |\n", $1, $3, $4, $5
             }' index-scan-benchmark-results.txt
           } >> "$GITHUB_STEP_SUMMARY"
 
