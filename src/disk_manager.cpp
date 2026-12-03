@@ -1,32 +1,26 @@
 #include "disk_manager.h"
-
+#include "iostream"
 #include <cstring>
 #include <limits>
 #include <stdexcept>
 
 using namespace db;
 
-DiskManager::DiskManager(const std::string &db_file)
-    : stream_(db_file, std::ios::in | std::ios::out | std::ios::binary)
+DiskManager::DiskManager(const std::string &db_file) : stream_(db_file, std::ios::in | std::ios::out | std::ios::binary)
 {
-    if (!stream_)
+    if (!stream_) // check if opening failed, can mean file does not exist, permission issue or some other I/O errors
     {
-        // Opening with out creates a missing file. Reopen it for random access.
-        std::ofstream create(db_file, std::ios::out | std::ios::binary);
-        if (!create)
+        std::fstream create(db_file, std::ios::out | std::ios::binary); // create the file if does not exist
+        // this opens the file in write mode only
+        create.close(); // immediately close it
+
+        stream_.open(db_file, std::ios::in | std::ios::out | std::ios::binary); // reopen it properly
+        if (!stream_)
         {
-            throw std::runtime_error("Unable to create database file: " + db_file);
+            throw std::runtime_error("Error opening file: " + db_file);
         }
-        create.close();
-
-        stream_.open(db_file, std::ios::in | std::ios::out | std::ios::binary);
     }
-
-    if (!stream_)
-    {
-        throw std::runtime_error("Unable to open database file: " + db_file);
-    }
-}
+};
 
 PageId DiskManager::get_num_pages()
 {
@@ -53,27 +47,31 @@ void DiskManager::read_page(PageId page_id, Page &page)
         throw std::out_of_range("Page ID is too large to read");
     }
 
-    const auto offset = static_cast<std::streamoff>(page_id * PAGE_SIZE);
-
-    // A short read (including a page beyond EOF) must not leave stale frame bytes.
-    std::memset(page.data(), 0, PAGE_SIZE);
-
+    size_t offset = page_id * PAGE_SIZE;
     stream_.clear();
     stream_.seekg(offset, std::ios::beg);
     if (!stream_)
     {
-        throw std::runtime_error("Unable to seek to database page");
+        throw std::runtime_error("Error seeking to database page");
     }
 
+    // reads the stream raw bytes into the page
     stream_.read(reinterpret_cast<char *>(page.data()), PAGE_SIZE);
+    // page.data() returns uint8_t*, read() expects char*
+
+    std::streamsize bytes_read = stream_.gcount();
+    if (bytes_read < PAGE_SIZE) // handle partial reads
+    {
+        std::memset(page.data() + bytes_read, 0, PAGE_SIZE - bytes_read);
+        stream_.clear(); // clear EOF flag
+        // used to reset the error flags of the stream
+        // when an IO operation fails, the stream object sets one or more internal error flags, such as failbit, eofbit, badbit.
+    }
 
     if (stream_.bad())
     {
-        throw std::runtime_error("I/O error while reading database page");
+        throw std::runtime_error("Error reading database page");
     }
-
-    // EOF/fail is expected when reading an unwritten page. Keep the zero-filled tail.
-    stream_.clear();
 }
 
 void DiskManager::write_page(const Page &page)
@@ -84,20 +82,23 @@ void DiskManager::write_page(const Page &page)
         throw std::out_of_range("Invalid page ID for database write");
     }
 
-    const auto offset = static_cast<std::streamoff>(page.getId() * PAGE_SIZE);
-
+    size_t offset = page.getId() * PAGE_SIZE;
     stream_.clear();
     stream_.seekp(offset, std::ios::beg);
     if (!stream_)
     {
-        throw std::runtime_error("Unable to seek to database page for writing");
+        throw std::runtime_error("Error seeking to database page for writing");
     }
 
     stream_.write(reinterpret_cast<const char *>(page.data()), PAGE_SIZE);
-    stream_.flush();
 
     if (!stream_)
     {
-        throw std::runtime_error("I/O error while writing database page");
+        throw std::runtime_error("Error writing page to disk");
+    }
+    stream_.flush(); // forcefully write any data currently held in the stream's internal buffer to its final destination
+    if (!stream_)
+    {
+        throw std::runtime_error("Error flushing database page to disk");
     }
 }
