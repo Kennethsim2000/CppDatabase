@@ -56,7 +56,7 @@ jobs:
               for (i = 1; i <= 5; i++) {
                 gsub(/^[[:space:]]+|[[:space:]]+$/, "", $i)
               }
-              printf "| %s | %s | %s | %s |\\n", $1, $3, $4, $5
+              printf "| %s | %s | %s | %s |\n", $1, $3, $4, $5
             }' index-scan-benchmark-results.txt
           } > index-scan-benchmark-comment.md
           cat index-scan-benchmark-comment.md >> "$GITHUB_STEP_SUMMARY"
@@ -68,7 +68,7 @@ jobs:
           script: |
             const fs = require('fs');
             const marker = '<!-- index-scan-benchmark -->';
-            const body = marker + '\\n' + fs.readFileSync('index-scan-benchmark-comment.md', 'utf8');
+            const body = marker + '\n' + fs.readFileSync('index-scan-benchmark-comment.md', 'utf8');
             const { owner, repo } = context.repo;
             const issue_number = context.issue.number;
 
@@ -90,7 +90,7 @@ jobs:
                 comment_id: existing.id,
                 body,
               });
-              core.info(`Updated benchmark comment #${existing.id}`);
+              core.info(\`Updated benchmark comment #\${existing.id}\`);
             } else {
               const created = await github.rest.issues.createComment({
                 owner,
@@ -98,7 +98,7 @@ jobs:
                 issue_number,
                 body,
               });
-              core.info(`Created benchmark comment #${created.data.id}`);
+              core.info(\`Created benchmark comment #\${created.data.id}\`);
             }
 
       - name: Upload benchmark results
