@@ -34,3 +34,20 @@ jobs:
 
       - name: Run tests
         run: ctest --test-dir build --output-on-failure
+
+      - name: Configure benchmark (Release)
+        run: cmake -S . -B build-release -DCMAKE_BUILD_TYPE=Release -DENABLE_BENCHMARKS=ON
+
+      - name: Build index scan benchmark
+        run: cmake --build build-release --target index_scan_benchmark --parallel 2
+
+      - name: Run index scan benchmark
+        run: ./build-release/index_scan_benchmark | tee index-scan-benchmark-results.txt
+
+      - name: Upload benchmark results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: index-scan-benchmark-results
+          path: index-scan-benchmark-results.txt
+          if-no-files-found: ignore
