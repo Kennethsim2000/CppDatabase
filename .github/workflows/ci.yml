@@ -106,7 +106,7 @@ jobs:
                 comment_id: existing.id,
                 body,
               });
-              core.info(\`Updated benchmark comment #\${existing.id}\`);
+              core.info('Updated benchmark comment #' + existing.id);
             } else {
               const created = await github.rest.issues.createComment({
                 owner,
@@ -114,7 +114,7 @@ jobs:
                 issue_number,
                 body,
               });
-              core.info(\`Created benchmark comment #\${created.data.id}\`);
+              core.info('Created benchmark comment #' + created.data.id);
             }
 
       - name: Upload benchmark results
