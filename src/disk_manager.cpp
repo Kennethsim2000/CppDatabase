@@ -59,6 +59,11 @@ void DiskManager::read_page(PageId page_id, Page &page)
     stream_.read(reinterpret_cast<char *>(page.data()), PAGE_SIZE);
     // page.data() returns uint8_t*, read() expects char*
 
+    if (stream_.bad())
+    {
+        throw std::runtime_error("Error reading database page");
+    }
+
     std::streamsize bytes_read = stream_.gcount();
     if (bytes_read < PAGE_SIZE) // handle partial reads
     {
@@ -68,10 +73,6 @@ void DiskManager::read_page(PageId page_id, Page &page)
         // when an IO operation fails, the stream object sets one or more internal error flags, such as failbit, eofbit, badbit.
     }
 
-    if (stream_.bad())
-    {
-        throw std::runtime_error("Error reading database page");
-    }
 }
 
 void DiskManager::write_page(const Page &page)
