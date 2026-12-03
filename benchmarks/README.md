@@ -15,3 +15,5 @@ The benchmark loads 20,000 rows, builds an index on `id`, and measures 1%, 10%, 
 Both scans must return the same row count and checksum; otherwise the benchmark exits with an error. The reported speedup is sequential-scan time divided by index-scan time.
 
 The benchmark includes executor initialization and consuming all matching tuples, but excludes table loading and index construction. Run it in Release mode and compare results on the same machine. It reports measurements rather than enforcing a fixed speedup threshold because timings vary by hardware and system load.
+
+The GitHub Actions CI workflow also builds and runs this benchmark in Release mode. Its console output is uploaded as the `index-scan-benchmark-results` workflow artifact.
