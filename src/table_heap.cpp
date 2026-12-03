@@ -101,6 +101,11 @@ RID TableHeap::insert_tuple(const Tuple &tuple)
 
 bool TableHeap::get_tuple(const RID &rid, Tuple &tuple)
 {
+    if (rid.page_id == INVALID_PAGE_ID)
+    {
+        return false;
+    }
+
     Page *page = bpm_.fetch_page(rid.page_id);
 
     if (page == nullptr)

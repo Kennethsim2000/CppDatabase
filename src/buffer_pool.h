@@ -20,6 +20,7 @@ namespace db
     {
     public:
         explicit BufferPoolManager(DiskManager &disk, size_t pool_size);
+        ~BufferPoolManager();
 
         PageId fetch_next_page();
 
@@ -31,7 +32,7 @@ namespace db
         void unpin_page(PageId page_id);
 
         void flush_page(PageId page_id);
-        // void flush_all();
+        void flush_all();
 
         Page *load_page_into_frame(PageId page_id, size_t frame_id);
 

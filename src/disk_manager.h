@@ -22,6 +22,9 @@ namespace db
         // Write a page from memory to disk
         void write_page(const Page &page);
 
+        // Return the number of page-sized slots in the database file.
+        PageId get_num_pages();
+
     private:
         std::fstream stream_;
     };

@@ -4,12 +4,27 @@
 
 using namespace db;
 
-BufferPoolManager::BufferPoolManager(DiskManager &disk, size_t pool_size) : disk_(disk), cache_(pool_size), nextpage_(0)
+BufferPoolManager::BufferPoolManager(DiskManager &disk, size_t pool_size) : disk_(disk), cache_(pool_size), nextpage_(disk.get_num_pages())
 {
     pages.resize(pool_size);
     for (int i = 0; i < pool_size; i++)
     {
         free_frames_.push(i);
+    }
+}
+
+BufferPoolManager::~BufferPoolManager()
+{
+    // Destruction is a clean-shutdown checkpoint. Explicit flush_all() is available
+    // when callers need to observe and handle I/O errors before shutdown.
+    try
+    {
+        flush_all();
+    }
+    catch (...)
+    {
+        // Destructors must not throw. A caller requiring error handling should call
+        // flush_all() explicitly before destroying the buffer pool.
     }
 }
 
@@ -64,6 +79,7 @@ Page *BufferPoolManager::fetch_page(PageId page_id)
     if (evicted_page.is_dirty())
     {
         disk_.write_page(evicted_page);
+        evicted_page.clear_dirty();
     }
 
     page_table_.erase(evicted_page.getId());
@@ -106,6 +122,20 @@ void BufferPoolManager::flush_page(PageId page_id)
     {
         disk_.write_page(p);
         p.clear_dirty();
+    }
+}
+
+void BufferPoolManager::flush_all()
+{
+    std::scoped_lock lock(latch_);
+
+    for (Page &page : pages)
+    {
+        if (page.getId() != INVALID_PAGE_ID && page.is_dirty())
+        {
+            disk_.write_page(page);
+            page.clear_dirty();
+        }
     }
 }
 
