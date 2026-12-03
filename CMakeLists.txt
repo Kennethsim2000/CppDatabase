@@ -4,6 +4,7 @@ project(cpp_database LANGUAGES CXX)
 option(ENABLE_TSAN  "Enable ThreadSanitizer" OFF)
 option(ENABLE_ASAN  "Enable AddressSanitizer" OFF)
 option(ENABLE_UBSAN "Enable UndefinedBehaviorSanitizer" OFF)
+option(ENABLE_BENCHMARKS "Build standalone performance benchmarks" OFF)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -70,3 +71,10 @@ endif()
 
 enable_testing()
 add_subdirectory(tests)
+
+if (ENABLE_BENCHMARKS)
+    add_executable(index_scan_benchmark
+        benchmarks/index_scan_benchmark.cpp
+    )
+    target_link_libraries(index_scan_benchmark PRIVATE db_core)
+endif()
