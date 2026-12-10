@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "disk_manager.h"
 #include "schema.h"
 
 namespace db
@@ -14,9 +15,14 @@ namespace db
         Schema schema;
     };
 
+    // Manages table definitions. The default constructor keeps the catalog
+    // in memory; the DiskManager constructor loads and persists metadata.
     class Catalog
     {
     public:
+        Catalog() = default;
+        explicit Catalog(DiskManager &disk);
+
         // Returns false when the table definition is invalid or the name exists.
         bool create_table(const std::string &name, const Schema &schema);
 
@@ -25,6 +31,12 @@ namespace db
         std::vector<std::string> list_tables() const;
 
     private:
-        std::map<std::string, TableMetadata> tables_;
+        using TableMap = std::map<std::string, TableMetadata>;
+
+        void load();
+        void persist(const TableMap &tables) const;
+
+        DiskManager *disk_ = nullptr;
+        TableMap tables_;
     };
 }
