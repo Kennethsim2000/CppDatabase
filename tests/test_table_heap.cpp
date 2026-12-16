@@ -222,7 +222,7 @@ TEST(TableHeapPersistenceTest, RestoresPageDirectoryAndRowsAfterReopen)
         ASSERT_NE(metadata, nullptr);
 
         BufferPoolManager bpm(disk, 10);
-        TableHeap heap(bpm, metadata->page_directory_id);
+        TableHeap heap(bpm, catalog, "users");
         for (int i = 0; i < 40; ++i)
         {
             Tuple tuple({Value::Integer(i), Value::Varchar(std::string(200, 'x'))}, schema);
