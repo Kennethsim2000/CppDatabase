@@ -158,7 +158,7 @@ void Catalog::load()
     const auto version = read_value<std::uint16_t>(page, offset);
     const auto table_count = read_value<std::uint16_t>(page, offset);
 
-    if (magic != CATALOG_MAGIC || version != CATALOG_VERSION)
+    if (magic != CATALOG_MAGIC || (version != 1 && version != CATALOG_VERSION))
     {
         throw std::runtime_error("Database file does not contain a supported catalog page");
     }
@@ -168,7 +168,8 @@ void Catalog::load()
     for (std::uint16_t table_index = 0; table_index < table_count; ++table_index)
     {
         const std::string table_name = read_string(page, offset);
-        const auto directory_page_id = read_value<PageId>(page, offset);
+        const PageId directory_page_id =
+            version >= 2 ? read_value<PageId>(page, offset) : INVALID_PAGE_ID;
         const auto column_count = read_value<std::uint16_t>(page, offset);
 
         if (table_name.empty() ||
