@@ -172,8 +172,8 @@ void Catalog::load()
         const auto column_count = read_value<std::uint16_t>(page, offset);
 
         if (table_name.empty() ||
-            directory_page_id <= CATALOG_PAGE_ID ||
-            directory_page_id >= num_pages ||
+            (directory_page_id != INVALID_PAGE_ID &&
+             (directory_page_id <= CATALOG_PAGE_ID || directory_page_id >= num_pages)) ||
             column_count == 0 ||
             loaded_tables.count(table_name) != 0)
         {
