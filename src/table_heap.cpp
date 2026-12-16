@@ -1,4 +1,5 @@
 #include "table_heap.h"
+#include "catalog.h"
 
 #include <algorithm>
 #include <stdexcept>
@@ -16,15 +17,38 @@ namespace
 
 TableHeap::TableHeap(BufferPoolManager &bpm) : bpm_(bpm) {}
 
-TableHeap::TableHeap(BufferPoolManager &bpm, PageId page_directory_id)
-    : bpm_(bpm), page_directory_id_(page_directory_id)
+TableHeap::TableHeap(BufferPoolManager &bpm, Catalog &catalog, const std::string &table_name)
+    : bpm_(bpm)
 {
-    if (page_directory_id_ == INVALID_PAGE_ID)
+    const TableMetadata *metadata = catalog.get_table(table_name);
+    if (metadata == nullptr)
     {
-        throw std::invalid_argument("TableHeap requires a valid page directory ID");
+        throw std::invalid_argument("TableHeap table does not exist in catalog");
     }
 
-    load_page_directory();
+    page_directory_id_ = metadata->page_directory_id;
+    if (page_directory_id_ == INVALID_PAGE_ID)
+    {
+        page_directory_id_ = bpm_.fetch_next_page();
+        Page *page = bpm_.fetch_page(page_directory_id_);
+        if (page == nullptr)
+        {
+            throw std::runtime_error("Unable to initialize table page directory");
+        }
+
+        page->write<std::uint32_t>(0, TABLE_DIRECTORY_MAGIC);
+        page->write<std::uint32_t>(sizeof(std::uint32_t), 0);
+        bpm_.unpin_page(page_directory_id_);
+
+        if (!catalog.set_page_directory_id(table_name, page_directory_id_))
+        {
+            throw std::runtime_error("Unable to persist table page directory ID");
+        }
+    }
+    else
+    {
+        load_page_directory();
+    }
 }
 
 void TableHeap::load_page_directory()
