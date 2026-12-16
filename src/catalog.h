@@ -13,6 +13,7 @@ namespace db
     {
         std::string name;
         Schema schema;
+        PageId page_directory_id = INVALID_PAGE_ID;
     };
 
     // Manages table definitions. The default constructor keeps the catalog
