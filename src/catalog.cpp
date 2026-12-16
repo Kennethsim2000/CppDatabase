@@ -13,7 +13,6 @@ namespace
     constexpr PageId CATALOG_PAGE_ID = 0;
     constexpr std::uint32_t CATALOG_MAGIC = 0x43415431; // "CAT1"
     constexpr std::uint16_t CATALOG_VERSION = 2;
-    constexpr std::uint32_t TABLE_DIRECTORY_MAGIC = 0x54484431; // "THD1"
 
     void ensure_space(std::size_t offset, std::size_t bytes)
     {
@@ -90,28 +89,34 @@ bool Catalog::create_table(const std::string &name, const Schema &schema)
         }
     }
 
-    PageId directory_page_id = INVALID_PAGE_ID;
-    if (disk_ != nullptr)
-    {
-        directory_page_id = disk_->get_num_pages();
-
-        Page directory_page;
-        directory_page.setPageId(directory_page_id);
-        directory_page.write<std::uint32_t>(0, TABLE_DIRECTORY_MAGIC);
-        directory_page.write<std::uint32_t>(sizeof(std::uint32_t), 0);
-        disk_->write_page(directory_page);
-    }
-
     TableMap updated_tables = tables_;
     updated_tables.emplace(
         name,
-        TableMetadata{name, schema, directory_page_id});
+        TableMetadata{name, schema, INVALID_PAGE_ID});
 
     if (disk_ != nullptr)
     {
         persist(updated_tables);
     }
 
+    tables_.swap(updated_tables);
+    return true;
+}
+
+bool Catalog::set_page_directory_id(const std::string &name, PageId page_directory_id)
+{
+    const auto it = tables_.find(name);
+    if (it == tables_.end() || page_directory_id == INVALID_PAGE_ID)
+    {
+        return false;
+    }
+
+    TableMap updated_tables = tables_;
+    updated_tables.at(name).page_directory_id = page_directory_id;
+    if (disk_ != nullptr)
+    {
+        persist(updated_tables);
+    }
     tables_.swap(updated_tables);
     return true;
 }
