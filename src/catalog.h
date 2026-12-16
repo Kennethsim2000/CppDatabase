@@ -29,6 +29,8 @@ namespace db
 
         const TableMetadata *get_table(const std::string &name) const;
 
+        bool set_page_directory_id(const std::string &name, PageId page_directory_id);
+
         std::vector<std::string> list_tables() const;
 
     private:
