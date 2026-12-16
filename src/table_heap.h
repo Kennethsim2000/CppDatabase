@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <string>
 #include <vector>
 
 #include "buffer_pool.h"
@@ -12,12 +13,13 @@
 namespace db
 {
     class BPlusTree;
+    class Catalog;
 
     class TableHeap
     {
     public:
         explicit TableHeap(BufferPoolManager &bpm);
-        TableHeap(BufferPoolManager &bpm, PageId page_directory_id);
+        TableHeap(BufferPoolManager &bpm, Catalog &catalog, const std::string &table_name);
 
         bool add_index(BPlusTree &index, const Schema &schema, std::size_t column_index);
 
