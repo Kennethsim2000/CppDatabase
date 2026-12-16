@@ -12,7 +12,8 @@ namespace
 {
     constexpr PageId CATALOG_PAGE_ID = 0;
     constexpr std::uint32_t CATALOG_MAGIC = 0x43415431; // "CAT1"
-    constexpr std::uint16_t CATALOG_VERSION = 1;
+    constexpr std::uint16_t CATALOG_VERSION = 2;
+    constexpr std::uint32_t TABLE_DIRECTORY_MAGIC = 0x54484431; // "THD1"
 
     void ensure_space(std::size_t offset, std::size_t bytes)
     {
@@ -89,11 +90,23 @@ bool Catalog::create_table(const std::string &name, const Schema &schema)
         }
     }
 
-    TableMap updated_tables = tables_;
-    updated_tables.emplace(name, TableMetadata{name, schema});
+    PageId directory_page_id = INVALID_PAGE_ID;
+    if (disk_ != nullptr)
+    {
+        directory_page_id = disk_->get_num_pages();
 
-    // Persist before publishing the new in-memory entry. A failed disk write
-    // must not make the table appear to exist only until the next restart.
+        Page directory_page;
+        directory_page.setPageId(directory_page_id);
+        directory_page.write<std::uint32_t>(0, TABLE_DIRECTORY_MAGIC);
+        directory_page.write<std::uint32_t>(sizeof(std::uint32_t), 0);
+        disk_->write_page(directory_page);
+    }
+
+    TableMap updated_tables = tables_;
+    updated_tables.emplace(
+        name,
+        TableMetadata{name, schema, directory_page_id});
+
     if (disk_ != nullptr)
     {
         persist(updated_tables);
@@ -145,13 +158,19 @@ void Catalog::load()
         throw std::runtime_error("Database file does not contain a supported catalog page");
     }
 
+    const PageId num_pages = disk_->get_num_pages();
     TableMap loaded_tables;
     for (std::uint16_t table_index = 0; table_index < table_count; ++table_index)
     {
         const std::string table_name = read_string(page, offset);
+        const auto directory_page_id = read_value<PageId>(page, offset);
         const auto column_count = read_value<std::uint16_t>(page, offset);
 
-        if (table_name.empty() || column_count == 0 || loaded_tables.count(table_name) != 0)
+        if (table_name.empty() ||
+            directory_page_id <= CATALOG_PAGE_ID ||
+            directory_page_id >= num_pages ||
+            column_count == 0 ||
+            loaded_tables.count(table_name) != 0)
         {
             throw std::runtime_error("Database catalog contains an invalid table definition");
         }
@@ -175,7 +194,9 @@ void Catalog::load()
             columns.emplace_back(column_name, static_cast<TypeId>(raw_type));
         }
 
-        loaded_tables.emplace(table_name, TableMetadata{table_name, Schema(std::move(columns))});
+        loaded_tables.emplace(
+            table_name,
+            TableMetadata{table_name, Schema(std::move(columns)), directory_page_id});
     }
 
     tables_.swap(loaded_tables);
@@ -206,6 +227,7 @@ void Catalog::persist(const TableMap &tables) const
         }
 
         write_string(page, offset, table.name);
+        write_value(page, offset, table.page_directory_id);
         write_value(page, offset, static_cast<std::uint16_t>(table.schema.column_count()));
 
         for (std::size_t i = 0; i < table.schema.column_count(); ++i)
