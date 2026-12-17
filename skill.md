@@ -138,3 +138,124 @@ When asked to debug:
 ## Important caveat
 
 This file is a reusable project orientation guide, not a substitute for the current source tree. The website is the baseline for documented design and progress. The latest source files, tests, compiler output, and runtime behavior are authoritative for implementation-level work.
+
+---
+
+## Agreed completion scope and career direction
+
+The user's longer-term goal is quantitative engineering / low-latency C++. CppDatabase is intended to demonstrate general systems-engineering depth. The separate `boostCpp` project is more directly aligned with trading infrastructure and should become the main project-development focus after CppDatabase is wrapped up.
+
+The agreed goal is a **complete, persistent, single-process, multi-table relational database engine** with the existing query execution and indexing functionality working correctly. This is a deliberately bounded educational / portfolio project, not a production database.
+
+### Definition of done
+
+CppDatabase can be considered complete when this end-to-end lifecycle works:
+
+1. Create/open a database.
+2. Create at least two tables with different schemas.
+3. Insert records into both tables, including enough records to span multiple data pages.
+4. Close the database cleanly.
+5. Reopen it from disk.
+6. Reconstruct the catalog, table definitions, and each table's physical heap-page structure.
+7. Scan and retrieve the expected records from each table.
+8. Verify that schemas, records, and page ownership remain independent between tables.
+9. Verify index search / range-query results against sequential scans wherever the current index functionality supports them.
+
+The code examples in discussions may be illustrative pseudocode. Always use the real project API rather than introducing an API just to match an example.
+
+### Remaining implementation milestones
+
+#### 1. Persist TableHeap page-directory metadata
+
+- Persist enough information to reconstruct which data pages belong to each TableHeap after restart.
+- Ensure newly allocated pages are reflected in the persisted metadata.
+- Restore the page list when a table is loaded.
+- Keep the responsibilities distinct:
+  - Catalog metadata describes table definitions and schemas.
+  - TableHeap metadata describes the physical pages containing a table's records.
+- Test empty tables, tables spanning multiple pages, and page allocation followed by reopen.
+
+#### 2. Multi-table persistence and reconstruction
+
+- Support multiple tables with independent schemas and heaps.
+- On reopen, reconstruct each table and associate it with the correct metadata and pages.
+- Verify inserts and scans on one table do not affect another.
+- Test missing or invalid metadata paths where practical.
+
+#### 3. End-to-end integration and correctness tests
+
+- Add an integration test for create → insert → close → reopen → scan.
+- Cover at least two tables and multiple data pages.
+- Verify tuple contents and table isolation after restart.
+- Verify sequential scans after restart.
+- Verify B+ tree insertion, search, range-query, and index-scan correctness against sequential-scan results, to the extent supported by the implementation.
+- Exercise buffer-pool eviction, dirty-page flushing, and pin/unpin invariants with focused tests.
+- Run the full test suite and fix regressions.
+
+#### 4. Final documentation
+
+Keep the portfolio writeups concise and aligned with the actual code:
+
+- cppdb1: storage engine, pages, disk manager, buffer pool, heap storage.
+- cppdb2: types, schemas, expressions, and query execution.
+- cppdb3: B+ tree, range queries, and index scans.
+- cppdb4: catalog and table definitions / schema metadata.
+- The next appropriate article (for example cppdb5): persistent TableHeap metadata and database reconstruction.
+
+Do not document functionality that is not implemented and tested.
+
+### Explicitly out of scope for this completion
+
+These are not prerequisites for declaring the project complete:
+
+- SQL parser or full SQL language.
+- Cost-based query optimizer.
+- Transactions or MVCC.
+- Write-ahead logging (WAL) and crash recovery.
+- Concurrent transactions or distributed database functionality.
+- Production-grade replication or fault tolerance.
+
+Persistent B+ tree pages are optional for this version. It is acceptable to rebuild indexes from persisted table data on reopen, provided that this design is documented and tested. Do not claim indexes themselves are persistent unless they are.
+
+### Completion rule
+
+Once persistent multi-table storage works end-to-end, the core tests pass, and documentation reflects the actual implementation, **declare CppDatabase complete and stop expanding its scope**.
+
+Do not keep adding features merely to make the project seem more impressive. A finished, understood, tested project is more valuable than an indefinitely expanding one. Fix genuine bugs after completion, but avoid adding major new subsystems.
+
+After completion, retain CppDatabase as a reference project and shift the main development effort to `boostCpp`, C++ fundamentals, and interview preparation for quantitative / low-latency engineering.
+
+### Active-recall plan
+
+The objective is not to memorise every line of code. Retain the ability to explain the architecture, trace important code paths, reason about trade-offs, and reconstruct small components.
+
+Use a short monthly review (about 20–30 minutes):
+
+1. Ask questions before showing answers.
+2. Cover storage, buffer pool, heap pages / RIDs, query execution, B+ tree / index scans, catalog, and persistence.
+3. Include occasional code-tracing and small reimplementation exercises.
+4. Correct misconceptions with concise explanations.
+5. Record weak topics and revisit them in later reviews.
+6. When uncertain, inspect the current implementation and tests rather than relying on memory or this guide alone.
+
+Useful recall prompts:
+
+- What happens during `BufferPoolManager::FetchPage()`?
+- How are dirty pages flushed, and what do pin counts protect?
+- How does a RID identify a tuple?
+- How does a TableHeap find and scan its data pages?
+- How does a sequential scan executor produce tuples?
+- How does an index scan differ from a sequential scan?
+- What does the B+ tree's internal separator key represent?
+- Why does the Catalog exist separately from a TableHeap?
+- What is the difference between a table's schema metadata and its physical heap-page metadata?
+- What must be restored when reopening a database?
+
+### Working preferences for future changes
+
+- Prefer small, reviewable, PR-based changes.
+- Explain the purpose and code path before making broad changes.
+- Keep documentation succinct and incremental.
+- Avoid unrelated renaming or style-only refactors.
+- Verify that new features and articles are actually discoverable in the relevant project UI when applicable.
+- For implementation-level answers, inspect current source and tests; this guide captures agreed direction, not guaranteed current implementation state.
