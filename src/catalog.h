@@ -13,6 +13,7 @@ namespace db
     {
         std::string name;
         Schema schema;
+        PageId page_directory_id = INVALID_PAGE_ID;
     };
 
     // Manages table definitions. The default constructor keeps the catalog
@@ -27,6 +28,8 @@ namespace db
         bool create_table(const std::string &name, const Schema &schema);
 
         const TableMetadata *get_table(const std::string &name) const;
+
+        bool set_page_directory_id(const std::string &name, PageId page_directory_id);
 
         std::vector<std::string> list_tables() const;
 
