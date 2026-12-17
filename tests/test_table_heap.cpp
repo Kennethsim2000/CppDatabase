@@ -218,8 +218,6 @@ TEST(TableHeapPersistenceTest, RestoresPageDirectoryAndRowsAfterReopen)
         DiskManager disk(DB_FILE);
         Catalog catalog(disk);
         ASSERT_TRUE(catalog.create_table("users", schema));
-        const TableMetadata *metadata = catalog.get_table("users");
-        ASSERT_NE(metadata, nullptr);
 
         BufferPoolManager bpm(disk, 10);
         TableHeap heap(bpm, catalog, "users");
@@ -234,11 +232,10 @@ TEST(TableHeapPersistenceTest, RestoresPageDirectoryAndRowsAfterReopen)
     {
         DiskManager disk(DB_FILE);
         Catalog catalog(disk);
-        const TableMetadata *metadata = catalog.get_table("users");
-        ASSERT_NE(metadata, nullptr);
+        ASSERT_NE(catalog.get_table("users"), nullptr);
 
         BufferPoolManager bpm(disk, 10);
-        TableHeap heap(bpm, metadata->page_directory_id);
+        TableHeap heap(bpm, catalog, "users");
         const std::vector<RID> rids = heap.scan();
         ASSERT_EQ(rids.size(), 40);
 
