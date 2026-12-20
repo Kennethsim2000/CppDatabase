@@ -131,6 +131,7 @@ bool TableHeap::add_index(BPlusTree &index, const Schema &schema, std::size_t co
         return false;
     }
 
+    // Backfill tuples inserted before the index was registered.
     for (const RID &rid : scan())
     {
         Tuple tuple;
@@ -150,6 +151,7 @@ RID TableHeap::insert_tuple(const Tuple &tuple)
 {
     RID rid;
 
+    // 1. Try existing pages
     for (PageId pid : pages)
     {
         Page *page = bpm_.fetch_page(pid);
@@ -173,6 +175,7 @@ RID TableHeap::insert_tuple(const Tuple &tuple)
         bpm_.unpin_page(pid);
     }
 
+    // 2. No space --> allocate new page
     PageId new_pid = bpm_.fetch_next_page();
     Page *page = bpm_.fetch_page(new_pid);
 
