@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <string>
 #include <vector>
 
 #include "buffer_pool.h"
@@ -12,11 +13,13 @@
 namespace db
 {
     class BPlusTree;
+    class Catalog;
 
     class TableHeap
     {
     public:
         explicit TableHeap(BufferPoolManager &bpm);
+        TableHeap(BufferPoolManager &bpm, Catalog &catalog, const std::string &table_name);
 
         // Register an INTEGER-column index. Existing rows are backfilled and
         // subsequent inserts are added automatically. The index must be empty
@@ -60,7 +63,11 @@ namespace db
             std::size_t column_index;
         };
 
+        void load_page_directory();
+        void persist_page_directory(const std::vector<PageId> &page_ids);
+
         BufferPoolManager &bpm_;
+        PageId page_directory_id_ = INVALID_PAGE_ID;
         std::vector<PageId> pages;
         std::vector<IndexInfo> indexes_;
     };
