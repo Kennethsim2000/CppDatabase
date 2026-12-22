@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cstdio>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -11,6 +13,7 @@
 #include "execution/index_scan_executor.h"
 #include "execution/projection_executor.h"
 #include "buffer_pool.h"
+#include "catalog.h"
 #include "disk_manager.h"
 #include "table_heap.h"
 #include "tuple.h"
@@ -321,4 +324,93 @@ TEST_F(IndexScanExecutorTest, IndexScansMatchSequentialScans)
 
     EXPECT_EQ(collect(index_empty), collect(sequential_empty));
     EXPECT_TRUE(collect(index_empty).empty());
+}
+
+
+TEST(IndexScanPersistenceTest, RebuildsIndexAndMatchesSequentialScanAfterReopen)
+{
+    constexpr const char *DB_FILE = "index_rebuild_after_reopen.db";
+    std::remove(DB_FILE);
+
+    const Schema schema({
+        Column("id", TypeId::INTEGER),
+        Column("payload", TypeId::VARCHAR)});
+
+    constexpr int NUM_ROWS = 60;
+    {
+        DiskManager disk(DB_FILE);
+        Catalog catalog(disk);
+        ASSERT_TRUE(catalog.create_table("records", schema));
+
+        BufferPoolManager bpm(disk, 10);
+        TableHeap table(bpm, catalog, "records");
+
+        for (int i = 0; i < NUM_ROWS; ++i)
+        {
+            Tuple tuple(
+                {Value::Integer(i / 4),
+                 Value::Varchar(std::string(200, 'x'))},
+                schema);
+            ASSERT_NE(table.insert_tuple(tuple).page_id, INVALID_PAGE_ID);
+        }
+
+        bpm.flush_all();
+    }
+
+    {
+        DiskManager disk(DB_FILE);
+        Catalog catalog(disk);
+        BufferPoolManager bpm(disk, 10);
+        TableHeap table(bpm, catalog, "records");
+
+        // Index pages are not persisted; rebuild the index from table records.
+        BPlusTree index;
+        ASSERT_TRUE(table.add_index(index, schema, 0));
+
+        auto collect = [&](Executor &executor)
+        {
+            executor.init();
+
+            std::vector<std::pair<int, std::string>> rows;
+            Tuple result;
+            RID rid;
+
+            while (executor.next(result, rid))
+            {
+                rows.emplace_back(
+                    result.get_value(schema, 0).as_int(),
+                    result.get_value(schema, 1).as_string());
+            }
+
+            std::sort(rows.begin(), rows.end());
+            return rows;
+        };
+
+        Predicate point_predicate(
+            "id",
+            ComparisonType::EQUAL,
+            Value::Integer(7));
+        IndexScanExecutor index_point(table, index, 7);
+        SeqScanExecutor sequential_point(table, schema, point_predicate);
+        EXPECT_EQ(collect(index_point), collect(sequential_point));
+
+        Predicate lower_bound(
+            "id",
+            ComparisonType::GREATER_THAN_OR_EQUAL,
+            Value::Integer(5));
+        Predicate upper_bound(
+            "id",
+            ComparisonType::LESS_THAN_OR_EQUAL,
+            Value::Integer(9));
+        CompoundPredicate range_predicate(
+            lower_bound,
+            LogicalOperator::AND,
+            upper_bound);
+
+        IndexScanExecutor index_range(table, index, 5, 9);
+        SeqScanExecutor sequential_range(table, schema, range_predicate);
+        EXPECT_EQ(collect(index_range), collect(sequential_range));
+    }
+
+    std::remove(DB_FILE);
 }
