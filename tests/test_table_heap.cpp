@@ -2,6 +2,7 @@
 
 #include <cstdio>
 #include <string>
+#include <set>
 
 #include "buffer_pool.h"
 #include "catalog.h"
@@ -244,6 +245,105 @@ TEST(TableHeapPersistenceTest, RestoresPageDirectoryAndRowsAfterReopen)
             Tuple tuple;
             ASSERT_TRUE(heap.get_tuple(rids[i], tuple));
             EXPECT_EQ(tuple.get_value(schema, 0).as_int(), i);
+        }
+    }
+
+    std::remove(DB_FILE);
+}
+
+
+TEST(TableHeapPersistenceTest, RestoresMultipleTablesIndependentlyAfterReopen)
+{
+    constexpr const char *DB_FILE = "multi_table_persistence.db";
+    std::remove(DB_FILE);
+
+    const Schema users_schema({
+        Column("id", TypeId::INTEGER),
+        Column("name", TypeId::VARCHAR)});
+    const Schema orders_schema({
+        Column("order_id", TypeId::BIGINT),
+        Column("description", TypeId::VARCHAR)});
+
+    constexpr int NUM_ROWS = 40;
+    {
+        DiskManager disk(DB_FILE);
+        Catalog catalog(disk);
+        ASSERT_TRUE(catalog.create_table("users", users_schema));
+        ASSERT_TRUE(catalog.create_table("orders", orders_schema));
+
+        BufferPoolManager bpm(disk, 10);
+        TableHeap users(bpm, catalog, "users");
+        TableHeap orders(bpm, catalog, "orders");
+
+        for (int i = 0; i < NUM_ROWS; ++i)
+        {
+            Tuple user({Value::Integer(i), Value::Varchar(std::string(200, 'u'))},
+                       users_schema);
+            Tuple order({Value::BigInt(i + 1000),
+                         Value::Varchar(std::string(200, 'o'))},
+                        orders_schema);
+
+            ASSERT_NE(users.insert_tuple(user).page_id, INVALID_PAGE_ID);
+            ASSERT_NE(orders.insert_tuple(order).page_id, INVALID_PAGE_ID);
+        }
+
+        ASSERT_NE(catalog.get_table("users")->page_directory_id,
+                  catalog.get_table("orders")->page_directory_id);
+        bpm.flush_all();
+    }
+
+    {
+        DiskManager disk(DB_FILE);
+        Catalog catalog(disk);
+
+        const TableMetadata *users_metadata = catalog.get_table("users");
+        const TableMetadata *orders_metadata = catalog.get_table("orders");
+        ASSERT_NE(users_metadata, nullptr);
+        ASSERT_NE(orders_metadata, nullptr);
+        EXPECT_EQ(users_metadata->schema.column(0).type(), TypeId::INTEGER);
+        EXPECT_EQ(orders_metadata->schema.column(0).type(), TypeId::BIGINT);
+        EXPECT_NE(users_metadata->page_directory_id,
+                  orders_metadata->page_directory_id);
+
+        BufferPoolManager bpm(disk, 10);
+        TableHeap users(bpm, catalog, "users");
+        TableHeap orders(bpm, catalog, "orders");
+
+        const std::vector<RID> user_rids = users.scan();
+        const std::vector<RID> order_rids = orders.scan();
+        ASSERT_EQ(user_rids.size(), NUM_ROWS);
+        ASSERT_EQ(order_rids.size(), NUM_ROWS);
+
+        std::set<PageId> user_pages;
+        std::set<PageId> order_pages;
+        for (const RID &rid : user_rids)
+        {
+            user_pages.insert(rid.page_id);
+        }
+        for (const RID &rid : order_rids)
+        {
+            order_pages.insert(rid.page_id);
+        }
+
+        EXPECT_GT(user_pages.size(), 1);
+        EXPECT_GT(order_pages.size(), 1);
+        for (PageId page_id : user_pages)
+        {
+            EXPECT_EQ(order_pages.count(page_id), 0);
+        }
+
+        for (int i = 0; i < NUM_ROWS; ++i)
+        {
+            Tuple user;
+            Tuple order;
+            ASSERT_TRUE(users.get_tuple(user_rids[i], user));
+            ASSERT_TRUE(orders.get_tuple(order_rids[i], order));
+            EXPECT_EQ(user.get_value(users_schema, 0).as_int(), i);
+            EXPECT_EQ(user.get_value(users_schema, 1).as_string(),
+                      std::string(200, 'u'));
+            EXPECT_EQ(order.get_value(orders_schema, 0).as_bigint(), i + 1000);
+            EXPECT_EQ(order.get_value(orders_schema, 1).as_string(),
+                      std::string(200, 'o'));
         }
     }
 
