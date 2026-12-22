@@ -1,4 +1,8 @@
-#include <gtest/gtest.h>\n\n#include <algorithm>\n#include <utility>\n#include <vector>
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <utility>
+#include <vector>
 
 #include "compound_predicate.h"
 #include "predicate.h"
@@ -229,7 +233,8 @@ TEST_F(IndexScanExecutorTest, RangeScanReturnsNoTuplesForEmptyOrInvalidRange)
     invalid_range.init();
     EXPECT_FALSE(invalid_range.next(result, rid));
 }
-\n
+
+
 
 TEST_F(IndexScanExecutorTest, IndexScansMatchSequentialScans)
 {
