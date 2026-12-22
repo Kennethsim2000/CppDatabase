@@ -225,7 +225,7 @@ TEST_F(IndexScanExecutorTest, RangeScanReturnsNoTuplesForEmptyOrInvalidRange)
     invalid_range.init();
     EXPECT_FALSE(invalid_range.next(result, rid));
 }
-\n#include "compound_predicate.h"\n#include "predicate.h"\n#include "execution/seq_scan_executor.h"\n
+\n
 
 TEST_F(IndexScanExecutorTest, IndexScansMatchSequentialScans)
 {
