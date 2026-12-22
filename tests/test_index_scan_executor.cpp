@@ -1,5 +1,13 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <utility>
+#include <vector>
+
+#include "compound_predicate.h"
+#include "predicate.h"
+#include "execution/seq_scan_executor.h"
+
 #include "execution/index_scan_executor.h"
 #include "execution/projection_executor.h"
 #include "buffer_pool.h"
@@ -224,4 +232,93 @@ TEST_F(IndexScanExecutorTest, RangeScanReturnsNoTuplesForEmptyOrInvalidRange)
     IndexScanExecutor invalid_range(table, index, 10, 5);
     invalid_range.init();
     EXPECT_FALSE(invalid_range.next(result, rid));
+}
+
+
+
+TEST_F(IndexScanExecutorTest, IndexScansMatchSequentialScans)
+{
+    // Build the index after inserting rows to exercise backfilling.
+    for (int id = 0; id < 45; ++id)
+    {
+        table.insert_tuple(
+            Tuple(
+                {Value::Integer(id / 3),
+                 Value::Integer(id)},
+                schema));
+    }
+
+    ASSERT_TRUE(table.add_index(index, schema, 0));
+
+    // Inserts after registration must also be reflected in the index.
+    table.insert_tuple(
+        Tuple(
+            {Value::Integer(9),
+             Value::Integer(100)},
+            schema));
+    table.insert_tuple(
+        Tuple(
+            {Value::Integer(15),
+             Value::Integer(101)},
+            schema));
+
+    auto collect = [&](Executor &executor)
+    {
+        executor.init();
+
+        std::vector<std::pair<int, int>> rows;
+        Tuple result;
+        RID rid;
+
+        while (executor.next(result, rid))
+        {
+            rows.emplace_back(
+                result.get_value(schema, 0).as_int(),
+                result.get_value(schema, 1).as_int());
+        }
+
+        std::sort(rows.begin(), rows.end());
+        return rows;
+    };
+
+    // Compare an inclusive index range with the equivalent sequential predicate.
+    Predicate lower_bound(
+        "id",
+        ComparisonType::GREATER_THAN_OR_EQUAL,
+        Value::Integer(4));
+    Predicate upper_bound(
+        "id",
+        ComparisonType::LESS_THAN_OR_EQUAL,
+        Value::Integer(10));
+    CompoundPredicate range_predicate(
+        lower_bound,
+        LogicalOperator::AND,
+        upper_bound);
+
+    IndexScanExecutor index_range(table, index, 4, 10);
+    SeqScanExecutor sequential_range(table, schema, range_predicate);
+
+    EXPECT_EQ(collect(index_range), collect(sequential_range));
+
+    // A point lookup is the single-key case of the same comparison.
+    Predicate point_predicate(
+        "id",
+        ComparisonType::EQUAL,
+        Value::Integer(9));
+
+    IndexScanExecutor index_point(table, index, 9);
+    SeqScanExecutor sequential_point(table, schema, point_predicate);
+
+    EXPECT_EQ(collect(index_point), collect(sequential_point));
+
+    // Both execution paths must return no rows when the range has no matches.
+    IndexScanExecutor index_empty(table, index, 100, 110);
+    Predicate empty_predicate(
+        "id",
+        ComparisonType::GREATER_THAN_OR_EQUAL,
+        Value::Integer(100));
+    SeqScanExecutor sequential_empty(table, schema, empty_predicate);
+
+    EXPECT_EQ(collect(index_empty), collect(sequential_empty));
+    EXPECT_TRUE(collect(index_empty).empty());
 }
