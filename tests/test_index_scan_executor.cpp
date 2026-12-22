@@ -1,5 +1,9 @@
 #include <gtest/gtest.h>\n\n#include <algorithm>\n#include <utility>\n#include <vector>
 
+#include "compound_predicate.h"
+#include "predicate.h"
+#include "execution/seq_scan_executor.h"
+
 #include "execution/index_scan_executor.h"
 #include "execution/projection_executor.h"
 #include "buffer_pool.h"
