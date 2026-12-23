@@ -13,6 +13,7 @@ add_library(db_core
     src/buffer_pool.cpp
     src/disk_manager.cpp
     src/catalog.cpp
+    src/command_processor.cpp
     src/page.cpp
     src/lru_replacer.cpp
     src/table_page.cpp
