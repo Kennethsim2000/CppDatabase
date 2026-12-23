@@ -214,9 +214,10 @@ std::string CommandProcessor::execute(const std::string &command)
             throw std::invalid_argument("Unknown table: " + name);
         }
 
+        const Schema schema = metadata->schema;
         const auto raw_values = split_values(
             values_part.substr(1, values_part.size() - 2));
-        if (raw_values.size() != metadata->schema.column_count())
+        if (raw_values.size() != schema.column_count())
         {
             throw std::invalid_argument("Inserted value count does not match table schema");
         }
@@ -225,11 +226,11 @@ std::string CommandProcessor::execute(const std::string &command)
         values.reserve(raw_values.size());
         for (std::size_t i = 0; i < raw_values.size(); ++i)
         {
-            values.push_back(parse_value(raw_values[i], metadata->schema.column(i).type()));
+            values.push_back(parse_value(raw_values[i], schema.column(i).type()));
         }
 
         TableHeap table(bpm_, catalog_, name);
-        const RID rid = table.insert_tuple(Tuple(values, metadata->schema));
+        const RID rid = table.insert_tuple(Tuple(values, schema));
         if (rid.page_id == INVALID_PAGE_ID)
         {
             throw std::runtime_error("Failed to insert tuple");
@@ -246,6 +247,7 @@ std::string CommandProcessor::execute(const std::string &command)
             throw std::invalid_argument("Unknown table: " + name);
         }
 
+        const Schema schema = metadata->schema;
         TableHeap table(bpm_, catalog_, name);
         std::ostringstream output;
         const std::vector<RID> rids = table.scan();
@@ -260,7 +262,7 @@ std::string CommandProcessor::execute(const std::string &command)
             for (std::size_t i = 0; i < metadata->schema.column_count(); ++i)
             {
                 if (i != 0) output << " | ";
-                output << format_value(tuple.get_value(metadata->schema, i));
+                output << format_value(tuple.get_value(schema, i));
             }
             output << '\n';
         }
