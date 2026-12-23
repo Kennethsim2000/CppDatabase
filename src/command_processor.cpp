@@ -259,7 +259,7 @@ std::string CommandProcessor::execute(const std::string &command)
                 continue;
             }
 
-            for (std::size_t i = 0; i < metadata->schema.column_count(); ++i)
+            for (std::size_t i = 0; i < schema.column_count(); ++i)
             {
                 if (i != 0) output << " | ";
                 output << format_value(tuple.get_value(schema, i));
