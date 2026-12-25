@@ -13,16 +13,16 @@ using namespace db;
 int main(int argc, char **argv)
 {
     const std::string database_file = argc > 1 ? argv[1] : "database.db";
-    const int port_argument = argc > 2 ? std::stoi(argv[2]) : 9000;
-
-    if (port_argument < 1 || port_argument > 65535)
-    {
-        std::cerr << "Port must be between 1 and 65535\n";
-        return 1;
-    }
 
     try
     {
+        const int port_argument = argc > 2 ? std::stoi(argv[2]) : 9000;
+        if (port_argument < 1 || port_argument > 65535)
+        {
+            std::cerr << "Port must be between 1 and 65535\n";
+            return 1;
+        }
+
         DiskManager disk(database_file);
         Catalog catalog(disk);
         BufferPoolManager bpm(disk, 10);
