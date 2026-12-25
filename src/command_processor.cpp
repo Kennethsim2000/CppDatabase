@@ -33,49 +33,17 @@ namespace
         return value;
     }
 
-    // Split comma-separated values while keeping commas inside quoted strings.
     std::vector<std::string> split_values(const std::string &input)
     {
         std::vector<std::string> values;
-        std::string current;
-        bool quoted = false;
+        std::istringstream stream(input);
+        std::string value;
 
-        for (std::size_t i = 0; i < input.size(); ++i)
+        while (std::getline(stream, value, ','))
         {
-            const char ch = input[i];
-            if (ch == '\'')
-            {
-                if (quoted && i + 1 < input.size() && input[i + 1] == '\'')
-                {
-                    current.push_back('\'');
-                    ++i;
-                }
-                else
-                {
-                    quoted = !quoted;
-                    current.push_back(ch);
-                }
-            }
-            else if (ch == ',' && !quoted)
-            {
-                values.push_back(trim(current));
-                current.clear();
-            }
-            else
-            {
-                current.push_back(ch);
-            }
+            values.push_back(trim(value));
         }
 
-        if (quoted)
-        {
-            throw std::invalid_argument("Unterminated string literal");
-        }
-
-        if (!trim(current).empty() || !input.empty())
-        {
-            values.push_back(trim(current));
-        }
         return values;
     }
 
