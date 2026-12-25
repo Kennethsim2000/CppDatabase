@@ -14,6 +14,7 @@ add_library(db_core
     src/disk_manager.cpp
     src/catalog.cpp
     src/command_processor.cpp
+    src/tcp_server.cpp
     src/page.cpp
     src/lru_replacer.cpp
     src/table_page.cpp
@@ -29,6 +30,10 @@ add_library(db_core
 
 add_executable(databasecpp
     src/main.cpp
+)
+
+add_executable(database_server
+    src/server_main.cpp
 )
 
 set(SANITIZER_FLAGS)
@@ -59,6 +64,7 @@ if (ENABLE_UBSAN)
 endif()
 
 target_link_libraries(databasecpp PRIVATE db_core)
+target_link_libraries(database_server PRIVATE db_core)
 target_include_directories(db_core
     PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src
@@ -69,6 +75,8 @@ target_include_directories(db_core
 if (SANITIZER_FLAGS)
     target_compile_options(databasecpp PUBLIC ${SANITIZER_FLAGS})
     target_link_options(databasecpp PUBLIC ${SANITIZER_FLAGS})
+    target_compile_options(database_server PUBLIC ${SANITIZER_FLAGS})
+    target_link_options(database_server PUBLIC ${SANITIZER_FLAGS})
 endif()
 
 enable_testing()
