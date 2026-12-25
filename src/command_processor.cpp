@@ -161,6 +161,8 @@ std::string CommandProcessor::execute(const std::string &command)
         return "OK";
     }
 
+    // Example: INSERT INTO users VALUES (1, 'Kenneth', TRUE)
+    // Values must follow the table's column order.
     if (normalized.rfind("INSERT INTO ", 0) == 0)
     {
         const std::size_t values_pos = normalized.find(" VALUES ");
@@ -206,6 +208,8 @@ std::string CommandProcessor::execute(const std::string &command)
         return "OK";
     }
 
+    // Example: SELECT * FROM users
+    // Returns every row and column in the table.
     if (normalized.rfind("SELECT * FROM ", 0) == 0)
     {
         const std::string name = trim(input.substr(14));
