@@ -129,6 +129,8 @@ std::string CommandProcessor::execute(const std::string &command)
     const std::string input = trim(command);
     const std::string normalized = uppercase(input);
 
+    // Example: CREATE TABLE users (id INTEGER, name VARCHAR, active BOOLEAN)
+    // Each column is defined by its name followed by its type.
     if (normalized.rfind("CREATE TABLE ", 0) == 0)
     {
         const std::size_t open = input.find('(');
