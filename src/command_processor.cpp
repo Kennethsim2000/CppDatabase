@@ -129,119 +129,135 @@ std::string CommandProcessor::execute(const std::string &command)
     const std::string input = trim(command);
     const std::string normalized = uppercase(input);
 
-    // Example: CREATE TABLE users (id INTEGER, name VARCHAR, active BOOLEAN)
-    // Each column is defined by its name followed by its type.
     if (normalized.rfind("CREATE TABLE ", 0) == 0)
     {
-        const std::size_t open = input.find('(');
-        const std::size_t close = input.find_last_of(')');
-        if (open == std::string::npos || close == std::string::npos || close < open)
-        {
-            throw std::invalid_argument("Expected CREATE TABLE name (column TYPE, ...)");
-        }
-
-        const std::string name = trim(input.substr(12, open - 12));
-        const auto definitions = split_values(input.substr(open + 1, close - open - 1));
-        std::vector<Column> columns;
-        for (const std::string &definition : definitions)
-        {
-            std::istringstream stream(definition);
-            std::string column_name;
-            std::string type;
-            std::string extra;
-            if (!(stream >> column_name >> type) || (stream >> extra))
-            {
-                throw std::invalid_argument("Each column must have a name and type");
-            }
-            columns.emplace_back(column_name, parse_type(type));
-        }
-
-        if (!catalog_.create_table(name, Schema(std::move(columns))))
-        {
-            throw std::invalid_argument("Unable to create table: " + name);
-        }
-        return "OK";
+        return execute_create_table(input);
     }
 
-    // Example: INSERT INTO users VALUES (1, 'Kenneth', TRUE)
-    // Values must follow the table's column order.
     if (normalized.rfind("INSERT INTO ", 0) == 0)
     {
-        const std::size_t values_pos = normalized.find(" VALUES ");
-        if (values_pos == std::string::npos)
-        {
-            throw std::invalid_argument("Expected INSERT INTO table VALUES (...)");
-        }
-
-        const std::string name = trim(input.substr(12, values_pos - 12));
-        const std::string values_part = trim(input.substr(values_pos + 8));
-        if (values_part.size() < 2 || values_part.front() != '(' || values_part.back() != ')')
-        {
-            throw std::invalid_argument("Expected values inside parentheses");
-        }
-
-        const TableMetadata *metadata = catalog_.get_table(name);
-        if (metadata == nullptr)
-        {
-            throw std::invalid_argument("Unknown table: " + name);
-        }
-
-        const Schema schema = metadata->schema;
-        const auto raw_values = split_values(
-            values_part.substr(1, values_part.size() - 2));
-        if (raw_values.size() != schema.column_count())
-        {
-            throw std::invalid_argument("Inserted value count does not match table schema");
-        }
-
-        std::vector<Value> values;
-        values.reserve(raw_values.size());
-        for (std::size_t i = 0; i < raw_values.size(); ++i)
-        {
-            values.push_back(parse_value(raw_values[i], schema.column(i).type()));
-        }
-
-        TableHeap table(bpm_, catalog_, name);
-        const RID rid = table.insert_tuple(Tuple(values, schema));
-        if (rid.page_id == INVALID_PAGE_ID)
-        {
-            throw std::runtime_error("Failed to insert tuple");
-        }
-        return "OK";
+        return execute_insert(input);
     }
 
-    // Example: SELECT * FROM users
-    // Returns every row and column in the table.
     if (normalized.rfind("SELECT * FROM ", 0) == 0)
     {
-        const std::string name = trim(input.substr(14));
-        const TableMetadata *metadata = catalog_.get_table(name);
-        if (metadata == nullptr)
-        {
-            throw std::invalid_argument("Unknown table: " + name);
-        }
-
-        const Schema schema = metadata->schema;
-        TableHeap table(bpm_, catalog_, name);
-        std::ostringstream output;
-        const std::vector<RID> rids = table.scan();
-        for (const RID &rid : rids)
-        {
-            Tuple tuple;
-            if (!table.get_tuple(rid, tuple))
-            {
-                continue;
-            }
-
-            for (std::size_t i = 0; i < schema.column_count(); ++i)
-            {
-                if (i != 0) output << " | ";
-                output << format_value(tuple.get_value(schema, i));
-            }
-            output << '\n';
-        }
-        return output.str();
+        return execute_select(input);
     }
 
     throw std::invalid_argument("Supported commands: CREATE TABLE, INSERT INTO, SELECT * FROM");
+}
+
+std::string CommandProcessor::execute_create_table(const std::string &command)
+{
+    // Example: CREATE TABLE users (id INTEGER, name VARCHAR, active BOOLEAN)
+    // Each column is defined by its name followed by its type.
+    const std::size_t open = command.find('(');
+    const std::size_t close = command.find_last_of(')');
+    if (open == std::string::npos || close == std::string::npos || close < open)
+    {
+        throw std::invalid_argument("Expected CREATE TABLE name (column TYPE, ...)");
+    }
+
+    const std::string name = trim(command.substr(12, open - 12));
+    const auto definitions = split_values(command.substr(open + 1, close - open - 1));
+    std::vector<Column> columns;
+    for (const std::string &definition : definitions)
+    {
+        std::istringstream stream(definition);
+        std::string column_name;
+        std::string type;
+        std::string extra;
+        if (!(stream >> column_name >> type) || (stream >> extra))
+        {
+            throw std::invalid_argument("Each column must have a name and type");
+        }
+        columns.emplace_back(column_name, parse_type(type));
+    }
+
+    if (!catalog_.create_table(name, Schema(std::move(columns))))
+    {
+        throw std::invalid_argument("Unable to create table: " + name);
+    }
+    return "OK";
+}
+
+std::string CommandProcessor::execute_insert(const std::string &command)
+{
+    // Example: INSERT INTO users VALUES (1, 'Kenneth', TRUE)
+    // Values must follow the table's column order.
+    const std::string normalized = uppercase(command);
+    const std::size_t values_pos = normalized.find(" VALUES ");
+    if (values_pos == std::string::npos)
+    {
+        throw std::invalid_argument("Expected INSERT INTO table VALUES (...)");
+    }
+
+    const std::string name = trim(command.substr(12, values_pos - 12));
+    const std::string values_part = trim(command.substr(values_pos + 8));
+    if (values_part.size() < 2 || values_part.front() != '(' || values_part.back() != ')')
+    {
+        throw std::invalid_argument("Expected values inside parentheses");
+    }
+
+    const TableMetadata *metadata = catalog_.get_table(name);
+    if (metadata == nullptr)
+    {
+        throw std::invalid_argument("Unknown table: " + name);
+    }
+
+    const Schema schema = metadata->schema;
+    const auto raw_values = split_values(
+        values_part.substr(1, values_part.size() - 2));
+    if (raw_values.size() != schema.column_count())
+    {
+        throw std::invalid_argument("Inserted value count does not match table schema");
+    }
+
+    std::vector<Value> values;
+    values.reserve(raw_values.size());
+    for (std::size_t i = 0; i < raw_values.size(); ++i)
+    {
+        values.push_back(parse_value(raw_values[i], schema.column(i).type()));
+    }
+
+    TableHeap table(bpm_, catalog_, name);
+    const RID rid = table.insert_tuple(Tuple(values, schema));
+    if (rid.page_id == INVALID_PAGE_ID)
+    {
+        throw std::runtime_error("Failed to insert tuple");
+    }
+    return "OK";
+}
+
+std::string CommandProcessor::execute_select(const std::string &command)
+{
+    // Example: SELECT * FROM users
+    // Returns every row and column in the table.
+    const std::string name = trim(command.substr(14));
+    const TableMetadata *metadata = catalog_.get_table(name);
+    if (metadata == nullptr)
+    {
+        throw std::invalid_argument("Unknown table: " + name);
+    }
+
+    const Schema schema = metadata->schema;
+    TableHeap table(bpm_, catalog_, name);
+    std::ostringstream output;
+    const std::vector<RID> rids = table.scan();
+    for (const RID &rid : rids)
+    {
+        Tuple tuple;
+        if (!table.get_tuple(rid, tuple))
+        {
+            continue;
+        }
+
+        for (std::size_t i = 0; i < schema.column_count(); ++i)
+        {
+            if (i != 0) output << " | ";
+            output << format_value(tuple.get_value(schema, i));
+        }
+        output << '\n';
+    }
+    return output.str();
 }
