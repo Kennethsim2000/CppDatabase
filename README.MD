@@ -32,6 +32,28 @@ cd build/tests
 ./test_database
 ```
 
+## Interactive command interface
+
+Run the database with an optional database-file path:
+
+```bash
+./build/databasecpp my_database.db
+```
+
+The command interface currently supports:
+
+```sql
+CREATE TABLE users (id INTEGER, name VARCHAR, active BOOLEAN)
+INSERT INTO users VALUES (1, 'Kenneth', TRUE)
+SELECT * FROM users
+EXIT
+```
+
+Supported column types are `INTEGER`, `BIGINT`, `BOOLEAN`, and `VARCHAR`.
+Each command is entered on a separate line. This is a small command interface,
+not a full SQL parser; filtering, projection syntax, updates, and deletes are
+not supported by the CLI yet.
+
 ## Features to Come
 
 ### Query Execution
