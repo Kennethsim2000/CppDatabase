@@ -2,7 +2,8 @@
 
 #include <arpa/inet.h>
 #include <cerrno>
-#include <cstring>
+#include <cctype>
+#include <csignal>
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -67,6 +68,9 @@ TCPServer::TCPServer(CommandProcessor &processor)
 
 void TCPServer::run(std::uint16_t port)
 {
+    // Avoid terminating the server if a client disconnects while we send a response.
+    std::signal(SIGPIPE, SIG_IGN);
+
     const int server_fd = socket(AF_INET, SOCK_STREAM, 0);
     if (server_fd < 0)
     {
@@ -152,7 +156,12 @@ bool TCPServer::handle_client(int client_fd)
             const std::string command = pending.substr(0, newline);
             pending.erase(0, newline + 1);
 
-            const std::string normalized = uppercase(command);
+            std::string normalized = uppercase(command);
+            if (!normalized.empty() && normalized.back() == '\r')
+            {
+                normalized.pop_back();
+            }
+
             if (normalized == "SHUTDOWN")
             {
                 send_response(client_fd, "SERVER SHUTTING DOWN");
